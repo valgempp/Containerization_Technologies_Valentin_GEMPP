@@ -1,0 +1,5 @@
+CONTAINER ID   IMAGE                COMMAND                  CREATED              STATUS                   PORTS      NAMES
+4a9c8653d848   postgres:16-alpine   "docker-entrypoint.s…"   About a minute ago   Up About a minute        5432/tcp   td03-restore-check
+48523c006b4d   postgres:16-alpine   "docker-entrypoint.s…"   6 minutes ago        Up 6 minutes             5432/tcp   td03-restore
+db81e3a8f761   d0050160027b         "gunicorn --config g…"   9 minutes ago        Up 9 minutes (healthy)   8000/tcp   td03-api
+9c68d350bb09   postgres:16-alpine   "docker-entrypoint.s…"   13 minutes ago       Up 6 minutes             5432/tcp   td03-postgres
