@@ -1,26 +1,29 @@
-# Docker & DevOps - ESILV
+# Containerization Technologies - ESILV
 
-Practical work completed during the Docker & DevOps course at ESILV.
+Practical work for the Containerization Technologies course.
+
+## Student
+
+Valentin GEMPP
 
 ## Practical Work
 
-| TD | Description | Status |
+| TD | Topic | Status |
 |---|---|---|
-| TD0 | Environment setup | Completed |
-| TD1 | Docker fundamentals | Completed |
-| TD2 | Docker image optimization and security | Completed |
-| TD3 | To be completed | Pending |
-| TD4 | To be completed | Pending |
-| TD5 | To be completed | Pending |
-| TD6 | To be completed | Pending |
+| TD0 | Docker installation and basic commands | Completed |
+| TD1 | Container lifecycle and reproducibility | Completed |
+| TD2 | Dockerfile, build optimization and security | In progress |
+| TD3 | Docker networking, secrets and persistence | Pending |
+| TD4 | Docker Compose and reverse proxy | Pending |
+| TD5 | Container security | Pending |
+| TD6 | CI/CD and deployment | Pending |
 
-## Repository Structure
+## Project Structure
 
-- `TD0/` - Environment setup
-- `TD1/` - Docker fundamentals
-- `TD2/` - Docker image optimization and security
-- `TD3/` to `TD6/` - Upcoming practical work
+- `TD0/` - Docker installation and first commands
+- `project_starter/` - Main application used from TD1 to TD6
+- `project_starter/evidence/` - Evidence collected for each TD
 
-## Tools
+## Technologies
 
-Docker, Linux, Git, Python
+Docker, Docker Compose, Git, GitHub, Python, PostgreSQL and Nginx.
