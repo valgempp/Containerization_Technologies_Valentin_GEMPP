@@ -1,0 +1,30 @@
+# Fichiers sensibles
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+secrets/
+**/secrets/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+.pytest_cache/
+
+# Fichiers temporaires
+.DS_Store
+*.log
+
+# Sauvegardes
+TD1_backup_TD2/
+*.td02-original
+
+# Archives de rendu
+submissions/
+
+# Archives sources et métadonnées Windows
+*.zip
+*:Zone.Identifier
