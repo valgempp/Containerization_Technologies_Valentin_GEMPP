@@ -32,7 +32,7 @@ RUN python -m pip install \
 # This builder-only scaffold is intentionally not a runnable submission.
 FROM ${PYTHON_IMAGE} AS runtime
 
-RUN apt-get update \&\& apt-get upgrade -y \&\& rm -rf /var/lib/apt/lists/*
+RUN apt-get update && apt-get upgrade -y && rm -rf /var/lib/apt/lists/*
 
 ARG APP_VERSION=0.0.0-dev
 ARG GIT_SHA=unknown
