@@ -21,7 +21,7 @@ assert any(item["name"] == "TD3 persistence test" for item in data["items"])
 source release.env
 
 container=$(docker compose ps -q delivery-api)
-expected=$(docker image inspect "$IMAGE_REF" --format '{{.Id}}')
+expected=$(docker image inspect "${DELIVERY_API_IMAGE:-$IMAGE_REF}" --format '{{.Id}}')
 actual=$(docker inspect "$container" --format '{{.Image}}')
 test "$actual" = "$expected"
 

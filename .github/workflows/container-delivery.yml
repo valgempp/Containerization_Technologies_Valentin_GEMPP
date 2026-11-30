@@ -1,0 +1,178 @@
+name: Container delivery
+
+on:
+  pull_request:
+  push:
+    branches:
+      - feature/td06-release
+      - coursework
+    paths:
+      - '.github/workflows/**'
+      - 'project_starter/Dockerfile'
+      - 'project_starter/.dockerignore'
+      - 'project_starter/compose.yaml'
+      - 'project_starter/app/**'
+      - 'project_starter/nginx/**'
+      - 'project_starter/requirements*.txt'
+      - 'project_starter/scripts/**'
+      - 'project_starter/tests/**'
+      - 'project_starter/gunicorn.conf.py'
+      - 'project_starter/wsgi.py'
+      - 'project_starter/versions.env'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-delivery-${{ github.ref }}
+  cancel-in-progress: true
+
+defaults:
+  run:
+    working-directory: project_starter
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97
+        with:
+          python-version: "3.12"
+
+      - name: Python tests
+        run: |
+          python -m pip install --require-hashes -r requirements-dev.txt
+          python -m compileall -q app tests
+          python -m pytest -q
+
+      - name: Validate deployment definitions
+        run: |
+          for script in scripts/*.sh; do
+            bash -n "$script"
+          done
+          docker compose --env-file .env.example config --quiet
+          docker compose --env-file .env.example config --format json > /tmp/compose.json
+          python scripts/validate-compose.py /tmp/compose.json
+
+  build-publish:
+    needs: validate
+    if: github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.coordinate.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: docker/setup-buildx-action@37fe631027851001ddb9b187196cc803df7f5f0e
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a
+        id: build
+        with:
+          context: ./project_starter
+          platforms: linux/amd64
+          push: true
+          tags: ghcr.io/valgempp/delivery-api:${{ github.sha }}
+          build-args: |
+            APP_VERSION=1.1.0
+            GIT_SHA=${{ github.sha }}
+            SOURCE_URL=${{ github.server_url }}/${{ github.repository }}
+
+      - name: Record immutable image
+        id: coordinate
+        run: |
+          echo "image=ghcr.io/valgempp/delivery-api@${{ steps.build.outputs.digest }}" >> "$GITHUB_OUTPUT"
+
+  supply-chain:
+    needs: build-publish
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
+    env:
+      CANDIDATE: ${{ needs.build-publish.outputs.image }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - uses: docker/login-action@dbcb813823bdd20940b903addbd779551569679f
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Export and scan image
+        run: |
+          source scripts/course-env.sh
+          mkdir -p release
+          scan_dir=$(mktemp -d)
+          docker pull "$CANDIDATE"
+          docker save -o "$scan_dir/api.tar" "$CANDIDATE"
+
+          docker run --rm \
+            -v "$scan_dir:/scan:ro" "$TRIVY_IMAGE" \
+            image --input /scan/api.tar --format cyclonedx \
+            > release/sbom.cdx.json
+
+          docker run --rm \
+            -v "$scan_dir:/scan:ro" "$TRIVY_IMAGE" \
+            image --input /scan/api.tar --scanners vuln \
+            --severity HIGH,CRITICAL --ignore-unfixed \
+            --format json > release/vulnerabilities.json
+
+          printf 'image=%s\ngit_sha=%s\n' \
+            "$CANDIDATE" "$GITHUB_SHA" > release/release.env
+
+          cd release
+          sha256sum sbom.cdx.json vulnerabilities.json release.env \
+            > artifact-checksums.sha256
+
+      - name: Upload release evidence
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: release
+          path: project_starter/release/
+
+      - name: Enforce security gate
+        run: |
+          python - <<'PY'
+          import json
+          with open("release/vulnerabilities.json") as f:
+              report = json.load(f)
+          findings = [
+              v for r in report.get("Results", [])
+              for v in r.get("Vulnerabilities") or []
+          ]
+          print("Fixable HIGH/CRITICAL findings:", len(findings))
+          if findings:
+              raise SystemExit(1)
+          PY
+
+  release-candidate:
+    needs:
+      - build-publish
+      - supply-chain
+    runs-on: ubuntu-latest
+    steps:
+      - name: Candidate ready for review
+        run: |
+          echo "Candidate: ${{ needs.build-publish.outputs.image }}"
+          echo "Source: $GITHUB_SHA"
+          echo "Manual approval required before deployment"
+        working-directory: .

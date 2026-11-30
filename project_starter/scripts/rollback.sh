@@ -1,9 +1,24 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+set -euo pipefail
+cd "$(dirname "$0")/.."
 
-# STUDENT-TASK(TD06): require recorded current and previous immutable image
-# coordinates, pull and activate the previous digest, verify its OCI revision
-# against /version, run regression and atomically exchange release state only
-# after recovery passes. Restart-only recovery is not rollback.
-echo "ERROR: rollback runbook is incomplete; complete STUDENT-TASK(TD06)" >&2
-exit 64
+source scripts/release-common.sh
+source .release-state
+
+valid_image "$CURRENT_IMAGE"
+valid_image "$PREVIOUS_IMAGE"
+
+test ! -e .release-pending
+test "$(running_image)" = "$CURRENT_IMAGE"
+
+printf 'current=%s\nrollback=%s\n' "$CURRENT_IMAGE" "$PREVIOUS_IMAGE" \
+    > .release-pending
+
+if activate_image "$PREVIOUS_IMAGE"; then
+    save_state "$PREVIOUS_IMAGE" "$CURRENT_IMAGE"
+    rm .release-pending
+    echo "PASS: rollback completed"
+else
+    echo "ERROR: rollback failed; review pending state" >&2
+    exit 1
+fi

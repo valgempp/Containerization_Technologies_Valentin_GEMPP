@@ -1,9 +1,35 @@
 #!/usr/bin/env bash
-set -Eeuo pipefail
+set -euo pipefail
+cd "$(dirname "$0")/.."
 
-# STUDENT-TASK(TD06): accept exactly one registry@sha256 coordinate, pull it
-# without building on the VPS, validate its full OCI Git revision, retain the
-# previous digest, update only delivery-api, run identity-aware smoke tests and
-# recover to the recorded release if candidate verification fails.
-echo "ERROR: deployment runbook is incomplete; complete STUDENT-TASK(TD06)" >&2
-exit 64
+source scripts/release-common.sh
+
+if [[ $# -ne 1 ]] || ! valid_image "$1"; then
+    echo "ERROR: immutable GHCR digest required" >&2
+    exit 64
+fi
+
+test ! -e .release-pending || {
+    echo "ERROR: unfinished release operation"
+    exit 1
+}
+
+candidate="$1"
+previous=$(running_image)
+valid_image "$previous"
+
+printf 'previous=%s\ncandidate=%s\n' "$previous" "$candidate" \
+    > .release-pending
+
+if activate_image "$candidate"; then
+    save_state "$candidate" "$previous"
+    rm .release-pending
+    echo "PASS: deployment completed"
+else
+    echo "Deployment failed, restoring previous image" >&2
+    if activate_image "$previous"; then
+        rm .release-pending
+        echo "PASS: previous image restored"
+    fi
+    exit 1
+fi
