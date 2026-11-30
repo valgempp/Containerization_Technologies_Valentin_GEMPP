@@ -1,0 +1,2 @@
+captured_at_utc=2026-11-30T11:21:24Z
+image=ghcr.io/valgempp/delivery-api@sha256:d0050160027b15293abcd7be831b32955e5f06cfd5faa8b764f78dc9d3b56866

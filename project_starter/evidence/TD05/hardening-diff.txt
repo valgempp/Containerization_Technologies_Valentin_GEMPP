@@ -1,0 +1,48 @@
+diff --git a/project_starter/compose.yaml b/project_starter/compose.yaml
+index 21463f5..3180f1a 100644
+--- a/project_starter/compose.yaml
++++ b/project_starter/compose.yaml
+@@ -24,6 +24,13 @@ services:
+     cpus: 1.0
+
+   delivery-api:
++    read_only: true
++    cap_drop:
++      - ALL
++    security_opt:
++      - no-new-privileges:true
++    tmpfs:
++      - /tmp:rw,noexec,nosuid,nodev,size=64m
+     image: "${DELIVERY_API_IMAGE:?Set DELIVERY_API_IMAGE in .env}"
+     environment:
+       APP_VERSION: ${APP_VERSION}
+@@ -55,6 +62,13 @@ services:
+     cpus: 0.5
+
+   proxy:
++    read_only: true
++    cap_drop:
++      - ALL
++    security_opt:
++      - no-new-privileges:true
++    tmpfs:
++      - /tmp:rw,noexec,nosuid,nodev,size=64m
+     image: nginxinc/nginx-unprivileged:1.29-alpine@sha256:8059701048a6cc7d64e8ab2812a44be70161bfa9ecfc01d69e95b8ff2a648705
+     ports:
+       - "127.0.0.1:${COURSE_HTTP_PORT:-8080}:8080"
+diff --git a/project_starter/nginx/nginx.conf b/project_starter/nginx/nginx.conf
+index 0ba0dba..1d446b6 100644
+--- a/project_starter/nginx/nginx.conf
++++ b/project_starter/nginx/nginx.conf
+@@ -5,6 +5,11 @@ events {
+ }
+
+ http {
++    client_body_temp_path /tmp/client_temp;
++    proxy_temp_path /tmp/proxy_temp;
++    fastcgi_temp_path /tmp/fastcgi_temp;
++    uwsgi_temp_path /tmp/uwsgi_temp;
++    scgi_temp_path /tmp/scgi_temp;
+     access_log /dev/stdout combined;
+     error_log /dev/stderr warn;
+     server_tokens off;

@@ -1,0 +1,5 @@
+PASS: liveness, readiness, and release-identity checks succeeded
+PASS: network isolation
+PASS: database persistence
+PASS: image identity
+PASS: regression checks

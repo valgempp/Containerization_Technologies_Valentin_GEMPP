@@ -1,0 +1,7 @@
+USER                PID                 PPID                COMMAND
+70                  42537               42513               postgres
+70                  42580               42537               postgres: checkpointer
+70                  42581               42537               postgres: background writer
+70                  42583               42537               postgres: walwriter
+70                  42584               42537               postgres: autovacuum launcher
+70                  42585               42537               postgres: logical replication launcher
