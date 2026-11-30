@@ -1,0 +1,120 @@
+name: docker-delivery
+services:
+  delivery-api:
+    cpus: 0.5
+    depends_on:
+      postgres:
+        condition: service_healthy
+        required: true
+    environment:
+      APP_ENVIRONMENT: course-lab
+      APP_VERSION: 1.0.0
+      DATABASE_HOST: postgres
+      DATABASE_PORT: "5432"
+      GIT_SHA: 7b78eb4fc597cc7a9baba116070d72762dfaae83
+      POSTGRES_DB: delivery
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password.txt
+      POSTGRES_USER: delivery
+    expose:
+      - "8000"
+    healthcheck:
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/readyz',
+          timeout=3)
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: ghcr.io/valgempp/delivery-api@sha256:d0050160027b15293abcd7be831b32955e5f06cfd5faa8b764f78dc9d3b56866
+    mem_limit: "268435456"
+    networks:
+      data: null
+      edge: null
+    restart: unless-stopped
+    stop_grace_period: 30s
+    volumes:
+      - type: volume
+        source: postgres-secret
+        target: /run/secrets
+        read_only: true
+        volume: {}
+  postgres:
+    cpus: 1
+    environment:
+      POSTGRES_DB: delivery
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_password.txt
+      POSTGRES_USER: delivery
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - pg_isready -U $$POSTGRES_USER -d $$POSTGRES_DB
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: postgres:16-alpine@sha256:1a66d744c1b459e13b05a8fca341da84cb63383e99ce262210efee5a319d4551
+    mem_limit: "536870912"
+    networks:
+      data: null
+    restart: unless-stopped
+    stop_grace_period: 30s
+    volumes:
+      - type: bind
+        source: /home/valgempp/Docker_DevOps_ESILV/project_starter/db/init/001-schema.sql
+        target: /docker-entrypoint-initdb.d/001-schema.sql
+        read_only: true
+        bind: {}
+      - type: volume
+        source: postgres-data
+        target: /var/lib/postgresql/data
+        volume: {}
+      - type: volume
+        source: postgres-secret
+        target: /run/secrets
+        read_only: true
+        volume: {}
+  proxy:
+    cpus: 0.25
+    depends_on:
+      delivery-api:
+        condition: service_healthy
+        required: true
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - wget -q -O /dev/null http://127.0.0.1:8080/healthz
+      timeout: 5s
+      interval: 10s
+      retries: 5
+    image: nginxinc/nginx-unprivileged:1.29-alpine@sha256:8059701048a6cc7d64e8ab2812a44be70161bfa9ecfc01d69e95b8ff2a648705
+    mem_limit: "134217728"
+    networks:
+      edge: null
+    ports:
+      - mode: ingress
+        host_ip: 127.0.0.1
+        target: 8080
+        published: "8080"
+        protocol: tcp
+    restart: unless-stopped
+    stop_grace_period: 15s
+    volumes:
+      - type: bind
+        source: /home/valgempp/Docker_DevOps_ESILV/project_starter/nginx/nginx.conf
+        target: /etc/nginx/nginx.conf
+        read_only: true
+        bind: {}
+networks:
+  data:
+    name: docker-delivery_data
+    internal: true
+  edge:
+    name: docker-delivery_edge
+volumes:
+  postgres-data:
+    name: td03-postgres-data
+    external: true
+  postgres-secret:
+    name: td03-postgres-secret
+    external: true
